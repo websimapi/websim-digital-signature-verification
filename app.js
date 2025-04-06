@@ -18,6 +18,7 @@ function App() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
 
   const messages = React.useSyncExternalStore(
     room.collection('signed_message').subscribe,
@@ -78,12 +79,20 @@ function App() {
     setFileError('');
     const file = event.target.files[0];
     
-    if (!file) return;
+    if (!file) {
+      setSelectedFile(null);
+      setPrivateKey('');
+      return;
+    }
     
     if (!file.name.endsWith('.pem')) {
       setFileError('Please upload a .pem file');
+      setSelectedFile(null);
+      setPrivateKey('');
       return;
     }
+    
+    setSelectedFile(file.name);
     
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -91,6 +100,7 @@ function App() {
     };
     reader.onerror = () => {
       setFileError('Error reading file');
+      setSelectedFile(null);
     };
     reader.readAsText(file);
   };
@@ -103,22 +113,16 @@ function App() {
         <h2>Sign a Message</h2>
         
         <div>
-          <label htmlFor="privateKey">Your Private Key (PEM format):</label>
-          <textarea 
-            id="privateKey"
-            className="private-key-input"
-            value={privateKey}
-            onChange={(e) => setPrivateKey(e.target.value)}
-            placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"
-          />
+          <label htmlFor="privateKeyFile">Your Private Key (PEM format):</label>
           <div className="file-upload">
-            <p>Or upload a .pem file:</p>
             <input 
               type="file" 
+              id="privateKeyFile"
               accept=".pem" 
               onChange={handleFileUpload} 
             />
             {fileError && <div className="file-error">{fileError}</div>}
+            {selectedFile && <div className="file-selected">File selected: {selectedFile}</div>}
           </div>
         </div>
         

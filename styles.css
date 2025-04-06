@@ -58,6 +58,12 @@ textarea {
     font-size: 14px;
 }
 
+.file-selected {
+    color: green;
+    margin-top: 5px;
+    font-size: 14px;
+}
+
 button {
     padding: 10px 15px;
     background-color: #3498db;
