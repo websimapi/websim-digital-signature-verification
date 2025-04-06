@@ -42,6 +42,22 @@ textarea {
     min-height: 200px;
 }
 
+.file-upload {
+    margin-top: 10px;
+    margin-bottom: 15px;
+}
+
+.file-upload p {
+    margin-bottom: 5px;
+    font-weight: 500;
+}
+
+.file-error {
+    color: red;
+    margin-top: 5px;
+    font-size: 14px;
+}
+
 button {
     padding: 10px 15px;
     background-color: #3498db;
@@ -108,4 +124,3 @@ button:hover {
     color: gold;
     font-weight: bold;
 }
-

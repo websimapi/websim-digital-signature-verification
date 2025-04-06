@@ -17,6 +17,7 @@ function App() {
   const [privateKey, setPrivateKey] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [fileError, setFileError] = useState('');
 
   const messages = React.useSyncExternalStore(
     room.collection('signed_message').subscribe,
@@ -73,6 +74,27 @@ function App() {
     }
   };
 
+  const handleFileUpload = (event) => {
+    setFileError('');
+    const file = event.target.files[0];
+    
+    if (!file) return;
+    
+    if (!file.name.endsWith('.pem')) {
+      setFileError('Please upload a .pem file');
+      return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPrivateKey(e.target.result);
+    };
+    reader.onerror = () => {
+      setFileError('Error reading file');
+    };
+    reader.readAsText(file);
+  };
+
   return (
     <div className="container">
       <h1>Digital Signature Verifier</h1>
@@ -89,6 +111,15 @@ function App() {
             onChange={(e) => setPrivateKey(e.target.value)}
             placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"
           />
+          <div className="file-upload">
+            <p>Or upload a .pem file:</p>
+            <input 
+              type="file" 
+              accept=".pem" 
+              onChange={handleFileUpload} 
+            />
+            {fileError && <div className="file-error">{fileError}</div>}
+          </div>
         </div>
         
         <div>
@@ -145,4 +176,3 @@ function App() {
 
 const root = createRoot(document.getElementById('app'));
 root.render(<App />);
-
