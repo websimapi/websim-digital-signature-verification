@@ -187,6 +187,10 @@ function App() {
     return !verifySignature(msg.message, msg.signature, msg.publicKey);
   });
 
+  // Separate owner messages and user verified messages
+  const ownerVerifiedMessages = verifiedMessages.filter(msg => !msg.publicKey);
+  const userVerifiedMessages = verifiedMessages.filter(msg => msg.publicKey);
+
   return (
     <div className="container">
       <header className="profile-header">
@@ -309,38 +313,36 @@ function App() {
         </div>
       )}
       
-      {isCreator && activeTab === 'community' && (
-        <div className="message-list trash-list">
-          <h2>Unverified Posts</h2>
-          {unverifiedMessages.length === 0 ? (
-            <p>No unverified posts.</p>
-          ) : (
-            [...unverifiedMessages].reverse().map(msg => (
-              <div key={msg.id} className="message-card unverified">
-                <div className="message-header">
-                  <img 
-                    src={`https://images.websim.ai/avatar/${msg.username}`} 
-                    alt={msg.username} 
-                    className="user-avatar" 
-                  />
-                  <span className="username">{msg.username}</span>
-                  <span className="timestamp">
-                    {new Date(msg.created_at).toLocaleString()}
-                  </span>
-                  <span className="unverified-badge">⚠ Unverified</span>
+      {(isCreator || !isCreator) && activeTab === 'community' && (
+        <div className="message-list">
+          <h2>Community Posts</h2>
+          
+          {userVerifiedMessages.length > 0 && (
+            <>
+              <h3>User Verified Posts</h3>
+              {[...userVerifiedMessages].reverse().map(msg => (
+                <div key={msg.id} className="message-card user-verified">
+                  <div className="message-header">
+                    <img 
+                      src={`https://images.websim.ai/avatar/${msg.username}`} 
+                      alt={msg.username} 
+                      className="user-avatar" 
+                    />
+                    <span className="username">{msg.username}</span>
+                    <span className="timestamp">
+                      {new Date(msg.created_at).toLocaleString()}
+                    </span>
+                    <span className="verified-badge">✓ User Verified</span>
+                  </div>
+                  <div className="message-content">
+                    {msg.message}
+                  </div>
                 </div>
-                <div className="message-content">
-                  {msg.message}
-                </div>
-              </div>
-            ))
+              ))}
+            </>
           )}
-        </div>
-      )}
-      
-      {!isCreator && activeTab === 'community' && (
-        <div className="message-list trash-list">
-          <h2>Unverified Posts</h2>
+          
+          <h3>Unverified Posts</h3>
           {unverifiedMessages.length === 0 ? (
             <p>No unverified posts.</p>
           ) : (
