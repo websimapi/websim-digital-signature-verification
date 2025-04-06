@@ -25,6 +25,12 @@ function App() {
   const [userPublicKey, setUserPublicKey] = useState('');
   const [selectedPublicKeyFile, setSelectedPublicKeyFile] = useState(null);
   const [publicKeyError, setPublicKeyError] = useState('');
+  const [hasStoredKeys, setHasStoredKeys] = useState(false);
+  const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [keyGenMode, setKeyGenMode] = useState(false);
+  const [showPinPrompt, setShowPinPrompt] = useState(false);
 
   const messages = React.useSyncExternalStore(
     room.collection('signed_message').subscribe,
@@ -41,6 +47,16 @@ function App() {
         
         if (currentUser && creator && currentUser.username === creator.username) {
           setIsCreator(true);
+        } else {
+          // Check if keys exist in localStorage for non-creators
+          const encryptedPrivateKey = localStorage.getItem('encryptedPrivateKey');
+          const publicKey = localStorage.getItem('publicKey');
+          
+          if (encryptedPrivateKey && publicKey) {
+            setHasStoredKeys(true);
+            setUserPublicKey(publicKey);
+            setShowPinPrompt(true);
+          }
         }
       } catch (error) {
         console.error('Error checking creator status:', error);
@@ -59,6 +75,116 @@ function App() {
     } catch (error) {
       console.error('Verification error:', error);
       return false;
+    }
+  };
+
+  // Generate new RSA key pair
+  const generateKeyPair = () => {
+    try {
+      // Generate 2048 bit RSA key pair
+      const keyPair = KEYUTIL.generateKeypair("RSA", 2048);
+      
+      // Convert to PEM format
+      const privateKeyPEM = KEYUTIL.getPEM(keyPair.prvKeyObj, "PKCS8PRV");
+      const publicKeyPEM = KEYUTIL.getPEM(keyPair.pubKeyObj);
+      
+      return { privateKeyPEM, publicKeyPEM };
+    } catch (error) {
+      console.error('Key generation error:', error);
+      return null;
+    }
+  };
+
+  // Simple encryption using PIN
+  const encryptWithPin = (text, pin) => {
+    try {
+      // This is a simple XOR encryption - not production quality
+      // For demonstration purposes only
+      let result = '';
+      for (let i = 0; i < text.length; i++) {
+        result += String.fromCharCode(text.charCodeAt(i) ^ pin.charCodeAt(i % pin.length));
+      }
+      return btoa(result); // Base64 encode
+    } catch (error) {
+      console.error('Encryption error:', error);
+      return null;
+    }
+  };
+
+  // Simple decryption using PIN
+  const decryptWithPin = (encrypted, pin) => {
+    try {
+      const text = atob(encrypted); // Base64 decode
+      let result = '';
+      for (let i = 0; i < text.length; i++) {
+        result += String.fromCharCode(text.charCodeAt(i) ^ pin.charCodeAt(i % pin.length));
+      }
+      return result;
+    } catch (error) {
+      console.error('Decryption error:', error);
+      return null;
+    }
+  };
+
+  const handleCreateKeys = () => {
+    if (pin !== confirmPin) {
+      setPinError('PINs do not match');
+      return;
+    }
+    
+    if (pin.length < 4) {
+      setPinError('PIN must be at least 4 digits');
+      return;
+    }
+    
+    const keys = generateKeyPair();
+    if (!keys) {
+      setPinError('Failed to generate keys');
+      return;
+    }
+    
+    // Encrypt private key with PIN
+    const encryptedPrivateKey = encryptWithPin(keys.privateKeyPEM, pin);
+    
+    // Store in localStorage
+    localStorage.setItem('encryptedPrivateKey', encryptedPrivateKey);
+    localStorage.setItem('publicKey', keys.publicKeyPEM);
+    
+    // Update state
+    setUserPublicKey(keys.publicKeyPEM);
+    setPrivateKey(keys.privateKeyPEM);
+    setHasStoredKeys(true);
+    setKeyGenMode(false);
+    setPinError('');
+    setPin('');
+    setConfirmPin('');
+  };
+
+  const handleUnlockKeys = () => {
+    const encryptedPrivateKey = localStorage.getItem('encryptedPrivateKey');
+    if (!encryptedPrivateKey) {
+      setPinError('No stored keys found');
+      return;
+    }
+    
+    try {
+      const decryptedPrivateKey = decryptWithPin(encryptedPrivateKey, pin);
+      
+      // Verify the decrypted key is valid
+      try {
+        const sig = new KJUR.crypto.Signature({ alg: 'SHA256withRSA' });
+        sig.init(decryptedPrivateKey);
+        
+        // If we got here, the key is valid
+        setPrivateKey(decryptedPrivateKey);
+        setShowPinPrompt(false);
+        setPinError('');
+        setPin('');
+      } catch (e) {
+        setPinError('Invalid PIN');
+      }
+    } catch (error) {
+      setPinError('Failed to decrypt private key');
     }
   };
 
@@ -98,10 +224,16 @@ function App() {
       
       // Clear form
       setMessage('');
-      setPrivateKey('');
-      setUserPublicKey('');
+      // Don't clear private key if using generated keys
+      if (!hasStoredKeys) {
+        setPrivateKey('');
+      }
+      // Don't clear user public key if using generated keys
+      if (!hasStoredKeys) {
+        setUserPublicKey('');
+        setSelectedPublicKeyFile(null);
+      }
       setSelectedFile(null);
-      setSelectedPublicKeyFile(null);
       setActiveTab('posts');
       
     } catch (error) {
@@ -191,6 +323,71 @@ function App() {
   const ownerVerifiedMessages = verifiedMessages.filter(msg => !msg.publicKey);
   const userVerifiedMessages = verifiedMessages.filter(msg => msg.publicKey);
 
+  // UI elements for key generation and PIN entry
+  const KeyGenerationUI = () => (
+    <div className="key-generation">
+      <h3>Create Your Keys</h3>
+      <p>Generate a public/private key pair protected by a PIN.</p>
+      
+      <div className="pin-input">
+        <label>
+          Create PIN (min 4 digits):
+          <input 
+            type="password" 
+            value={pin} 
+            onChange={(e) => setPin(e.target.value)} 
+            placeholder="Enter PIN" 
+          />
+        </label>
+      </div>
+      
+      <div className="pin-input">
+        <label>
+          Confirm PIN:
+          <input 
+            type="password" 
+            value={confirmPin} 
+            onChange={(e) => setConfirmPin(e.target.value)} 
+            placeholder="Confirm PIN" 
+          />
+        </label>
+      </div>
+      
+      {pinError && <div className="pin-error">{pinError}</div>}
+      
+      <div className="key-gen-buttons">
+        <button onClick={handleCreateKeys}>Generate Keys</button>
+        <button onClick={() => setKeyGenMode(false)}>Cancel</button>
+      </div>
+    </div>
+  );
+
+  const PinPromptUI = () => (
+    <div className="pin-prompt">
+      <h3>Enter Your PIN</h3>
+      <p>Enter your PIN to unlock your private key for signing messages.</p>
+      
+      <div className="pin-input">
+        <label>
+          PIN:
+          <input 
+            type="password" 
+            value={pin} 
+            onChange={(e) => setPin(e.target.value)} 
+            placeholder="Enter PIN" 
+          />
+        </label>
+      </div>
+      
+      {pinError && <div className="pin-error">{pinError}</div>}
+      
+      <div className="pin-buttons">
+        <button onClick={handleUnlockKeys}>Unlock</button>
+        <button onClick={() => setShowPinPrompt(false)}>Cancel</button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="container">
       <header className="profile-header">
@@ -245,6 +442,13 @@ function App() {
           >
             Sign New Post
           </button>
+        </div>
+      )}
+      
+      {/* Show PIN prompt if needed */}
+      {!isCreator && showPinPrompt && (
+        <div className="overlay">
+          <PinPromptUI />
         </div>
       )}
       
@@ -373,47 +577,74 @@ function App() {
         <div className="form-container">
           <h2>Sign a New Community Post</h2>
           
-          <div>
-            <label htmlFor="privateKeyFile">Your Private Key (PEM format):</label>
-            <div className="file-upload">
-              <input 
-                type="file" 
-                id="privateKeyFile"
-                accept=".pem" 
-                onChange={handleFileUpload} 
-              />
-              {fileError && <div className="file-error">{fileError}</div>}
-              {selectedFile && <div className="file-selected">File selected: {selectedFile}</div>}
-            </div>
-          </div>
-          
-          <div>
-            <label htmlFor="publicKeyFile">Your Public Key (PEM format):</label>
-            <div className="file-upload">
-              <input 
-                type="file" 
-                id="publicKeyFile"
-                accept=".pem" 
-                onChange={handlePublicKeyUpload} 
-              />
-              {publicKeyError && <div className="file-error">{publicKeyError}</div>}
-              {selectedPublicKeyFile && <div className="file-selected">File selected: {selectedPublicKeyFile}</div>}
-            </div>
-          </div>
-          
-          <div>
-            <label htmlFor="message">Message:</label>
-            <textarea 
-              id="message"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Enter your message here"
-            />
-          </div>
-          
-          {error && <div style={{ color: 'red', marginBottom: '10px' }}>{error}</div>}
-          
-          <button onClick={handleSign}>Sign and Post</button>
+          {keyGenMode ? (
+            <KeyGenerationUI />
+          ) : showPinPrompt ? (
+            <p>Please enter your PIN in the prompt above.</p>
+          ) : (
+            <>
+              {!hasStoredKeys ? (
+                <div className="key-options">
+                  <p>You need a public/private key pair to sign posts:</p>
+                  <button onClick={() => setKeyGenMode(true)} className="generate-keys-btn">
+                    Generate Key Pair
+                  </button>
+                  <p>- OR -</p>
+                  <p>Use your existing key files:</p>
+                </div>
+              ) : (
+                <div className="using-stored-keys">
+                  <p>Using your stored keys. Your private key is PIN-protected.</p>
+                </div>
+              )}
+              
+              {!hasStoredKeys && (
+                <>
+                  <div>
+                    <label htmlFor="privateKeyFile">Your Private Key (PEM format):</label>
+                    <div className="file-upload">
+                      <input 
+                        type="file" 
+                        id="privateKeyFile"
+                        accept=".pem" 
+                        onChange={handleFileUpload} 
+                      />
+                      {fileError && <div className="file-error">{fileError}</div>}
+                      {selectedFile && <div className="file-selected">File selected: {selectedFile}</div>}
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <label htmlFor="publicKeyFile">Your Public Key (PEM format):</label>
+                    <div className="file-upload">
+                      <input 
+                        type="file" 
+                        id="publicKeyFile"
+                        accept=".pem" 
+                        onChange={handlePublicKeyUpload} 
+                      />
+                      {publicKeyError && <div className="file-error">{publicKeyError}</div>}
+                      {selectedPublicKeyFile && <div className="file-selected">File selected: {selectedPublicKeyFile}</div>}
+                    </div>
+                  </div>
+                </>
+              )}
+              
+              <div>
+                <label htmlFor="message">Message:</label>
+                <textarea 
+                  id="message"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Enter your message here"
+                />
+              </div>
+              
+              {error && <div style={{ color: 'red', marginBottom: '10px' }}>{error}</div>}
+              
+              <button onClick={handleSign}>Sign and Post</button>
+            </>
+          )}
         </div>
       )}
     </div>
