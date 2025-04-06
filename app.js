@@ -21,7 +21,7 @@ function App() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [isCreator, setIsCreator] = useState(false);
   const [creatorUsername, setCreatorUsername] = useState('');
-  const [activeTab, setActiveTab] = useState('posts'); // 'posts', 'trash', 'sign'
+  const [activeTab, setActiveTab] = useState('posts'); // 'posts', 'community', 'sign'
 
   const messages = React.useSyncExternalStore(
     room.collection('signed_message').subscribe,
@@ -157,16 +157,33 @@ function App() {
             Posts
           </button>
           <button 
-            className={activeTab === 'trash' ? 'active' : ''} 
-            onClick={() => setActiveTab('trash')}
+            className={activeTab === 'community' ? 'active' : ''} 
+            onClick={() => setActiveTab('community')}
           >
-            Trash ({unverifiedMessages.length})
+            Community ({unverifiedMessages.length})
           </button>
           <button 
             className={activeTab === 'sign' ? 'active' : ''} 
             onClick={() => setActiveTab('sign')}
           >
             Sign New Post
+          </button>
+        </div>
+      )}
+      
+      {!isCreator && (
+        <div className="admin-tabs">
+          <button 
+            className={activeTab === 'posts' ? 'active' : ''} 
+            onClick={() => setActiveTab('posts')}
+          >
+            Posts
+          </button>
+          <button 
+            className={activeTab === 'community' ? 'active' : ''} 
+            onClick={() => setActiveTab('community')}
+          >
+            Community ({unverifiedMessages.length})
           </button>
         </div>
       )}
@@ -234,7 +251,36 @@ function App() {
         </div>
       )}
       
-      {isCreator && activeTab === 'trash' && (
+      {isCreator && activeTab === 'community' && (
+        <div className="message-list trash-list">
+          <h2>Unverified Posts</h2>
+          {unverifiedMessages.length === 0 ? (
+            <p>No unverified posts.</p>
+          ) : (
+            [...unverifiedMessages].reverse().map(msg => (
+              <div key={msg.id} className="message-card unverified">
+                <div className="message-header">
+                  <img 
+                    src={`https://images.websim.ai/avatar/${msg.username}`} 
+                    alt={msg.username} 
+                    className="user-avatar" 
+                  />
+                  <span className="username">{msg.username}</span>
+                  <span className="timestamp">
+                    {new Date(msg.created_at).toLocaleString()}
+                  </span>
+                  <span className="unverified-badge">⚠ Unverified</span>
+                </div>
+                <div className="message-content">
+                  {msg.message}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+      
+      {!isCreator && activeTab === 'community' && (
         <div className="message-list trash-list">
           <h2>Unverified Posts</h2>
           {unverifiedMessages.length === 0 ? (
