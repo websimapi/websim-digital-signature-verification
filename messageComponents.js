@@ -92,6 +92,7 @@ const PinInput = ({ hasStoredKeys, pin, setPin, confirmPin, setConfirmPin, pinEr
         onChange={(e) => setPin(e.target.value)}
         placeholder="Enter your PIN"
         className="pin-input"
+        autoComplete="off"
       />
     </div>
     
@@ -105,6 +106,7 @@ const PinInput = ({ hasStoredKeys, pin, setPin, confirmPin, setConfirmPin, pinEr
           onChange={(e) => setConfirmPin(e.target.value)}
           placeholder="Confirm your PIN"
           className="pin-input"
+          autoComplete="off"
         />
       </div>
     )}
@@ -158,6 +160,7 @@ const SignFormOwner = ({ handleFileUpload, fileError, selectedFile, message, set
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         placeholder="Enter your message here"
+        autoComplete="off"
       />
     </div>
     
@@ -230,6 +233,7 @@ const SignFormUser = ({ hasStoredKeys, showPinInput, privateKey, setShowPinInput
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Enter your message here"
+            autoComplete="off"
           />
         </div>
         
