@@ -20,6 +20,50 @@ h1 {
     color: #2c3e50;
 }
 
+.profile-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    gap: 15px;
+}
+
+.profile-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 3px solid #3498db;
+}
+
+.admin-tabs {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #ddd;
+}
+
+.admin-tabs button {
+    padding: 10px 20px;
+    background-color: transparent;
+    color: #333;
+    border: none;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.3s;
+    margin: 0 5px;
+}
+
+.admin-tabs button:hover {
+    color: #3498db;
+}
+
+.admin-tabs button.active {
+    border-bottom: 3px solid #3498db;
+    color: #3498db;
+    font-weight: bold;
+}
+
 .form-container {
     margin-bottom: 30px;
     padding: 20px;
@@ -83,6 +127,11 @@ button:hover {
     margin-top: 30px;
 }
 
+.trash-list .message-card {
+    background-color: #f8f8f8;
+    opacity: 0.8;
+}
+
 .message-card {
     margin-bottom: 15px;
     padding: 15px;
@@ -95,6 +144,10 @@ button:hover {
 .verified {
     border: 2px solid gold;
     box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+}
+
+.unverified {
+    border: 2px solid #e74c3c;
 }
 
 .message-header {
@@ -118,6 +171,7 @@ button:hover {
 .timestamp {
     color: #7f8c8d;
     font-size: 0.8em;
+    margin-right: auto;
 }
 
 .message-content {
@@ -126,7 +180,13 @@ button:hover {
 
 .verified-badge {
     display: inline-block;
-    margin-left: 10px;
     color: gold;
     font-weight: bold;
 }
+
+.unverified-badge {
+    display: inline-block;
+    color: #e74c3c;
+    font-weight: bold;
+}
+

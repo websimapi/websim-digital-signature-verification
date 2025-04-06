@@ -19,11 +19,33 @@ function App() {
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [isCreator, setIsCreator] = useState(false);
+  const [creatorUsername, setCreatorUsername] = useState('');
+  const [activeTab, setActiveTab] = useState('posts'); // 'posts', 'trash', 'sign'
 
   const messages = React.useSyncExternalStore(
     room.collection('signed_message').subscribe,
     room.collection('signed_message').getList
   );
+
+  useEffect(() => {
+    async function checkIfCreator() {
+      try {
+        const creator = await window.websim.getCreatedBy();
+        const currentUser = await window.websim.getUser();
+        
+        setCreatorUsername(creator.username);
+        
+        if (currentUser && creator && currentUser.username === creator.username) {
+          setIsCreator(true);
+        }
+      } catch (error) {
+        console.error('Error checking creator status:', error);
+      }
+    }
+    
+    checkIfCreator();
+  }, []);
 
   const verifySignature = (message, signature, publicKeyPEM) => {
     try {
@@ -68,6 +90,7 @@ function App() {
       // Clear form
       setMessage('');
       setPrivateKey('');
+      setActiveTab('posts');
       
     } catch (error) {
       console.error('Signing error:', error);
@@ -105,55 +128,91 @@ function App() {
     reader.readAsText(file);
   };
 
+  // Separate verified and unverified messages
+  const verifiedMessages = messages.filter(msg => 
+    verifySignature(msg.message, msg.signature, publicKeyPEM)
+  );
+  
+  const unverifiedMessages = messages.filter(msg => 
+    !verifySignature(msg.message, msg.signature, publicKeyPEM)
+  );
+
   return (
     <div className="container">
-      <h1>Digital Signature Verifier</h1>
+      <header className="profile-header">
+        <img 
+          src={`https://images.websim.ai/avatar/${creatorUsername}`} 
+          alt={creatorUsername} 
+          className="profile-avatar" 
+        />
+        <h1>{creatorUsername}'s Profile</h1>
+      </header>
       
-      <div className="form-container">
-        <h2>Sign a Message</h2>
-        
-        <div>
-          <label htmlFor="privateKeyFile">Your Private Key (PEM format):</label>
-          <div className="file-upload">
-            <input 
-              type="file" 
-              id="privateKeyFile"
-              accept=".pem" 
-              onChange={handleFileUpload} 
-            />
-            {fileError && <div className="file-error">{fileError}</div>}
-            {selectedFile && <div className="file-selected">File selected: {selectedFile}</div>}
+      {isCreator && (
+        <div className="admin-tabs">
+          <button 
+            className={activeTab === 'posts' ? 'active' : ''} 
+            onClick={() => setActiveTab('posts')}
+          >
+            Posts
+          </button>
+          <button 
+            className={activeTab === 'trash' ? 'active' : ''} 
+            onClick={() => setActiveTab('trash')}
+          >
+            Trash ({unverifiedMessages.length})
+          </button>
+          <button 
+            className={activeTab === 'sign' ? 'active' : ''} 
+            onClick={() => setActiveTab('sign')}
+          >
+            Sign New Post
+          </button>
+        </div>
+      )}
+      
+      {isCreator && activeTab === 'sign' && (
+        <div className="form-container">
+          <h2>Sign a New Post</h2>
+          
+          <div>
+            <label htmlFor="privateKeyFile">Your Private Key (PEM format):</label>
+            <div className="file-upload">
+              <input 
+                type="file" 
+                id="privateKeyFile"
+                accept=".pem" 
+                onChange={handleFileUpload} 
+              />
+              {fileError && <div className="file-error">{fileError}</div>}
+              {selectedFile && <div className="file-selected">File selected: {selectedFile}</div>}
+            </div>
           </div>
+          
+          <div>
+            <label htmlFor="message">Message:</label>
+            <textarea 
+              id="message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Enter your message here"
+            />
+          </div>
+          
+          {error && <div style={{ color: 'red', marginBottom: '10px' }}>{error}</div>}
+          
+          <button onClick={handleSign}>Sign and Post</button>
         </div>
-        
-        <div>
-          <label htmlFor="message">Message:</label>
-          <textarea 
-            id="message"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Enter your message here"
-          />
-        </div>
-        
-        {error && <div style={{ color: 'red', marginBottom: '10px' }}>{error}</div>}
-        
-        <button onClick={handleSign}>Sign and Post</button>
-      </div>
+      )}
       
-      <div className="message-list">
-        <h2>Messages</h2>
-        {messages.length === 0 ? (
-          <p>No messages yet. Be the first to post!</p>
-        ) : (
-          [...messages].reverse().map(msg => {
-            const isVerified = verifySignature(msg.message, msg.signature, publicKeyPEM);
-            
-            return (
-              <div 
-                key={msg.id} 
-                className={`message-card ${isVerified ? 'verified' : ''}`}
-              >
+      {activeTab === 'posts' && (
+        <div className="message-list">
+          <h2>Verified Posts</h2>
+          {verifiedMessages.length === 0 ? (
+            <p>No verified posts yet.</p>
+          ) : (
+            [...verifiedMessages].reverse().map(msg => (
+              <div key={msg.id} className="message-card verified">
                 <div className="message-header">
                   <img 
                     src={`https://images.websim.ai/avatar/${msg.username}`} 
@@ -164,16 +223,45 @@ function App() {
                   <span className="timestamp">
                     {new Date(msg.created_at).toLocaleString()}
                   </span>
-                  {isVerified && <span className="verified-badge">✓ Verified</span>}
+                  <span className="verified-badge">✓ Verified</span>
                 </div>
                 <div className="message-content">
                   {msg.message}
                 </div>
               </div>
-            );
-          })
-        )}
-      </div>
+            ))
+          )}
+        </div>
+      )}
+      
+      {isCreator && activeTab === 'trash' && (
+        <div className="message-list trash-list">
+          <h2>Unverified Posts</h2>
+          {unverifiedMessages.length === 0 ? (
+            <p>No unverified posts.</p>
+          ) : (
+            [...unverifiedMessages].reverse().map(msg => (
+              <div key={msg.id} className="message-card unverified">
+                <div className="message-header">
+                  <img 
+                    src={`https://images.websim.ai/avatar/${msg.username}`} 
+                    alt={msg.username} 
+                    className="user-avatar" 
+                  />
+                  <span className="username">{msg.username}</span>
+                  <span className="timestamp">
+                    {new Date(msg.created_at).toLocaleString()}
+                  </span>
+                  <span className="unverified-badge">⚠ Unverified</span>
+                </div>
+                <div className="message-content">
+                  {msg.message}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
