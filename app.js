@@ -22,6 +22,9 @@ function App() {
   const [isCreator, setIsCreator] = useState(false);
   const [creatorUsername, setCreatorUsername] = useState('');
   const [activeTab, setActiveTab] = useState('posts'); // 'posts', 'community', 'sign'
+  const [userPublicKey, setUserPublicKey] = useState('');
+  const [selectedPublicKeyFile, setSelectedPublicKeyFile] = useState(null);
+  const [publicKeyError, setPublicKeyError] = useState('');
 
   const messages = React.useSyncExternalStore(
     room.collection('signed_message').subscribe,
@@ -65,6 +68,11 @@ function App() {
       return;
     }
 
+    if (!isCreator && !userPublicKey.trim()) {
+      setError('Public key is required for community posts');
+      return;
+    }
+
     try {
       setError('');
       
@@ -84,12 +92,16 @@ function App() {
       // Store message and signature in database
       await room.collection('signed_message').create({
         message: message,
-        signature: signature
+        signature: signature,
+        publicKey: isCreator ? null : userPublicKey // Only store public key for non-creator users
       });
       
       // Clear form
       setMessage('');
       setPrivateKey('');
+      setUserPublicKey('');
+      setSelectedFile(null);
+      setSelectedPublicKeyFile(null);
       setActiveTab('posts');
       
     } catch (error) {
@@ -128,14 +140,52 @@ function App() {
     reader.readAsText(file);
   };
 
+  const handlePublicKeyUpload = (event) => {
+    setPublicKeyError('');
+    const file = event.target.files[0];
+    
+    if (!file) {
+      setSelectedPublicKeyFile(null);
+      setUserPublicKey('');
+      return;
+    }
+    
+    if (!file.name.endsWith('.pem')) {
+      setPublicKeyError('Please upload a .pem file');
+      setSelectedPublicKeyFile(null);
+      setUserPublicKey('');
+      return;
+    }
+    
+    setSelectedPublicKeyFile(file.name);
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setUserPublicKey(e.target.result);
+    };
+    reader.onerror = () => {
+      setPublicKeyError('Error reading file');
+      setSelectedPublicKeyFile(null);
+    };
+    reader.readAsText(file);
+  };
+
   // Separate verified and unverified messages
-  const verifiedMessages = messages.filter(msg => 
-    verifySignature(msg.message, msg.signature, publicKeyPEM)
-  );
+  const verifiedMessages = messages.filter(msg => {
+    // For creator's messages, use the site's public key
+    if (!msg.publicKey) {
+      return verifySignature(msg.message, msg.signature, publicKeyPEM);
+    }
+    // For community messages, use their own provided public key
+    return verifySignature(msg.message, msg.signature, msg.publicKey);
+  });
   
-  const unverifiedMessages = messages.filter(msg => 
-    !verifySignature(msg.message, msg.signature, publicKeyPEM)
-  );
+  const unverifiedMessages = messages.filter(msg => {
+    if (!msg.publicKey) {
+      return !verifySignature(msg.message, msg.signature, publicKeyPEM);
+    }
+    return !verifySignature(msg.message, msg.signature, msg.publicKey);
+  });
 
   return (
     <div className="container">
@@ -184,6 +234,12 @@ function App() {
             onClick={() => setActiveTab('community')}
           >
             Community ({unverifiedMessages.length})
+          </button>
+          <button 
+            className={activeTab === 'sign' ? 'active' : ''} 
+            onClick={() => setActiveTab('sign')}
+          >
+            Sign New Post
           </button>
         </div>
       )}
@@ -306,6 +362,54 @@ function App() {
               </div>
             ))
           )}
+        </div>
+      )}
+      
+      {!isCreator && activeTab === 'sign' && (
+        <div className="form-container">
+          <h2>Sign a New Community Post</h2>
+          
+          <div>
+            <label htmlFor="privateKeyFile">Your Private Key (PEM format):</label>
+            <div className="file-upload">
+              <input 
+                type="file" 
+                id="privateKeyFile"
+                accept=".pem" 
+                onChange={handleFileUpload} 
+              />
+              {fileError && <div className="file-error">{fileError}</div>}
+              {selectedFile && <div className="file-selected">File selected: {selectedFile}</div>}
+            </div>
+          </div>
+          
+          <div>
+            <label htmlFor="publicKeyFile">Your Public Key (PEM format):</label>
+            <div className="file-upload">
+              <input 
+                type="file" 
+                id="publicKeyFile"
+                accept=".pem" 
+                onChange={handlePublicKeyUpload} 
+              />
+              {publicKeyError && <div className="file-error">{publicKeyError}</div>}
+              {selectedPublicKeyFile && <div className="file-selected">File selected: {selectedPublicKeyFile}</div>}
+            </div>
+          </div>
+          
+          <div>
+            <label htmlFor="message">Message:</label>
+            <textarea 
+              id="message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Enter your message here"
+            />
+          </div>
+          
+          {error && <div style={{ color: 'red', marginBottom: '10px' }}>{error}</div>}
+          
+          <button onClick={handleSign}>Sign and Post</button>
         </div>
       )}
     </div>
