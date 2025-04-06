@@ -1,5 +1,5 @@
 // Utility functions for key management
-const encryptWithPin = (data, pin) => {
+window.encryptWithPin = (data, pin) => {
   const pinHash = Array.from(pin).reduce((acc, char) => acc + char.charCodeAt(0), 0);
   
   let encrypted = '';
@@ -11,7 +11,7 @@ const encryptWithPin = (data, pin) => {
   return btoa(encrypted);
 };
 
-const decryptWithPin = (encrypted, pin) => {
+window.decryptWithPin = (encrypted, pin) => {
   const pinHash = Array.from(pin).reduce((acc, char) => acc + char.charCodeAt(0), 0);
   
   try {
@@ -30,7 +30,7 @@ const decryptWithPin = (encrypted, pin) => {
   }
 };
 
-const verifySignature = (message, signature, publicKeyPEM) => {
+window.verifySignature = (message, signature, publicKeyPEM) => {
   try {
     const sig = new KJUR.crypto.Signature({ alg: 'SHA256withRSA' });
     sig.init(publicKeyPEM);
@@ -42,7 +42,7 @@ const verifySignature = (message, signature, publicKeyPEM) => {
   }
 };
 
-const generateKeyPair = () => {
+window.generateKeyPair = () => {
   try {
     const keyPair = KEYUTIL.generateKeypair("RSA", 2048);
     
@@ -56,7 +56,7 @@ const generateKeyPair = () => {
   }
 };
 
-const handleFileUpload = (file, setFileError, setSelectedFile, setPrivateKey) => {
+window.handleFileUpload = (file, setFileError, setSelectedFile, setPrivateKey) => {
   setFileError('');
   
   if (!file) {
@@ -84,4 +84,3 @@ const handleFileUpload = (file, setFileError, setSelectedFile, setPrivateKey) =>
   };
   reader.readAsText(file);
 };
-

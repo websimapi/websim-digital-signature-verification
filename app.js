@@ -262,16 +262,16 @@ function App() {
 
   const verifiedMessages = messages.filter(msg => {
     if (!msg.publicKey) {
-      return verifySignature(msg.message, msg.signature, publicKeyPEM);
+      return window.verifySignature(msg.message, msg.signature, publicKeyPEM);
     }
-    return verifySignature(msg.message, msg.signature, msg.publicKey);
+    return window.verifySignature(msg.message, msg.signature, msg.publicKey);
   });
   
   const unverifiedMessages = messages.filter(msg => {
     if (!msg.publicKey) {
-      return !verifySignature(msg.message, msg.signature, publicKeyPEM);
+      return !window.verifySignature(msg.message, msg.signature, publicKeyPEM);
     }
-    return !verifySignature(msg.message, msg.signature, msg.publicKey);
+    return !window.verifySignature(msg.message, msg.signature, msg.publicKey);
   });
 
   const ownerVerifiedMessages = verifiedMessages.filter(msg => !msg.publicKey);
