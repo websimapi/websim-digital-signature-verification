@@ -26,11 +26,11 @@ function App() {
   const [selectedPublicKeyFile, setSelectedPublicKeyFile] = useState(null);
   const [publicKeyError, setPublicKeyError] = useState('');
   const [hasStoredKeys, setHasStoredKeys] = useState(false);
+  const [showPinInput, setShowPinInput] = useState(false);
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [pinError, setPinError] = useState('');
-  const [keyGenMode, setKeyGenMode] = useState(false);
-  const [showPinPrompt, setShowPinPrompt] = useState(false);
+  const [keyGenerating, setKeyGenerating] = useState(false);
 
   const messages = React.useSyncExternalStore(
     room.collection('signed_message').subscribe,
@@ -48,14 +48,11 @@ function App() {
         if (currentUser && creator && currentUser.username === creator.username) {
           setIsCreator(true);
         } else {
-          // Check if keys exist in localStorage for non-creators
-          const encryptedPrivateKey = localStorage.getItem('encryptedPrivateKey');
-          const publicKey = localStorage.getItem('publicKey');
-          
-          if (encryptedPrivateKey && publicKey) {
+          const encryptedPrivateKey = localStorage.getItem('userPrivateKey');
+          const storedPublicKey = localStorage.getItem('userPublicKey');
+          if (encryptedPrivateKey && storedPublicKey) {
             setHasStoredKeys(true);
-            setUserPublicKey(publicKey);
-            setShowPinPrompt(true);
+            setUserPublicKey(storedPublicKey);
           }
         }
       } catch (error) {
@@ -66,6 +63,106 @@ function App() {
     checkIfCreator();
   }, []);
 
+  const generateKeyPair = () => {
+    if (!pin || pin.length < 4) {
+      setPinError('PIN must be at least 4 characters');
+      return;
+    }
+
+    if (pin !== confirmPin) {
+      setPinError('PINs do not match');
+      return;
+    }
+
+    setPinError('');
+    setKeyGenerating(true);
+
+    try {
+      const keyPair = KEYUTIL.generateKeypair("RSA", 2048);
+      
+      const publicKeyPEM = KEYUTIL.getPEM(keyPair.pubKeyObj);
+      const privateKeyPEM = KEYUTIL.getPEM(keyPair.prvKeyObj, "PKCS8PRV");
+      
+      const encryptedPrivateKey = encryptWithPin(privateKeyPEM, pin);
+      
+      localStorage.setItem('userPublicKey', publicKeyPEM);
+      localStorage.setItem('userPrivateKey', encryptedPrivateKey);
+      
+      setUserPublicKey(publicKeyPEM);
+      setHasStoredKeys(true);
+      setShowPinInput(false);
+      setKeyGenerating(false);
+    } catch (error) {
+      console.error('Error generating key pair:', error);
+      setPinError('Failed to generate keys. Please try again.');
+      setKeyGenerating(false);
+    }
+  };
+
+  const encryptWithPin = (data, pin) => {
+    const pinHash = Array.from(pin).reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    
+    let encrypted = '';
+    for (let i = 0; i < data.length; i++) {
+      const charCode = data.charCodeAt(i) ^ (pinHash % 256);
+      encrypted += String.fromCharCode(charCode);
+    }
+    
+    return btoa(encrypted);
+  };
+
+  const decryptWithPin = (encrypted, pin) => {
+    const pinHash = Array.from(pin).reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    
+    try {
+      const data = atob(encrypted);
+      
+      let decrypted = '';
+      for (let i = 0; i < data.length; i++) {
+        const charCode = data.charCodeAt(i) ^ (pinHash % 256);
+        decrypted += String.fromCharCode(charCode);
+      }
+      
+      return decrypted;
+    } catch (error) {
+      console.error('Decryption error:', error);
+      return null;
+    }
+  };
+
+  const unlockPrivateKey = () => {
+    if (!pin || pin.length < 4) {
+      setPinError('Please enter your PIN');
+      return;
+    }
+    
+    setPinError('');
+    
+    try {
+      const encryptedPrivateKey = localStorage.getItem('userPrivateKey');
+      const decryptedKey = decryptWithPin(encryptedPrivateKey, pin);
+      
+      try {
+        const sig = new KJUR.crypto.Signature({ alg: 'SHA256withRSA' });
+        sig.init(decryptedKey);
+        
+        setPrivateKey(decryptedKey);
+        setShowPinInput(false);
+        setPin('');
+      } catch (error) {
+        setPinError('Incorrect PIN');
+      }
+    } catch (error) {
+      console.error('Error unlocking private key:', error);
+      setPinError('Failed to unlock private key');
+    }
+  };
+
+  const logoutKeys = () => {
+    setPrivateKey('');
+    setShowPinInput(false);
+  };
+
   const verifySignature = (message, signature, publicKeyPEM) => {
     try {
       const sig = new KJUR.crypto.Signature({ alg: 'SHA256withRSA' });
@@ -75,116 +172,6 @@ function App() {
     } catch (error) {
       console.error('Verification error:', error);
       return false;
-    }
-  };
-
-  // Generate new RSA key pair
-  const generateKeyPair = () => {
-    try {
-      // Generate 2048 bit RSA key pair
-      const keyPair = KEYUTIL.generateKeypair("RSA", 2048);
-      
-      // Convert to PEM format
-      const privateKeyPEM = KEYUTIL.getPEM(keyPair.prvKeyObj, "PKCS8PRV");
-      const publicKeyPEM = KEYUTIL.getPEM(keyPair.pubKeyObj);
-      
-      return { privateKeyPEM, publicKeyPEM };
-    } catch (error) {
-      console.error('Key generation error:', error);
-      return null;
-    }
-  };
-
-  // Simple encryption using PIN
-  const encryptWithPin = (text, pin) => {
-    try {
-      // This is a simple XOR encryption - not production quality
-      // For demonstration purposes only
-      let result = '';
-      for (let i = 0; i < text.length; i++) {
-        result += String.fromCharCode(text.charCodeAt(i) ^ pin.charCodeAt(i % pin.length));
-      }
-      return btoa(result); // Base64 encode
-    } catch (error) {
-      console.error('Encryption error:', error);
-      return null;
-    }
-  };
-
-  // Simple decryption using PIN
-  const decryptWithPin = (encrypted, pin) => {
-    try {
-      const text = atob(encrypted); // Base64 decode
-      let result = '';
-      for (let i = 0; i < text.length; i++) {
-        result += String.fromCharCode(text.charCodeAt(i) ^ pin.charCodeAt(i % pin.length));
-      }
-      return result;
-    } catch (error) {
-      console.error('Decryption error:', error);
-      return null;
-    }
-  };
-
-  const handleCreateKeys = () => {
-    if (pin !== confirmPin) {
-      setPinError('PINs do not match');
-      return;
-    }
-    
-    if (pin.length < 4) {
-      setPinError('PIN must be at least 4 digits');
-      return;
-    }
-    
-    const keys = generateKeyPair();
-    if (!keys) {
-      setPinError('Failed to generate keys');
-      return;
-    }
-    
-    // Encrypt private key with PIN
-    const encryptedPrivateKey = encryptWithPin(keys.privateKeyPEM, pin);
-    
-    // Store in localStorage
-    localStorage.setItem('encryptedPrivateKey', encryptedPrivateKey);
-    localStorage.setItem('publicKey', keys.publicKeyPEM);
-    
-    // Update state
-    setUserPublicKey(keys.publicKeyPEM);
-    setPrivateKey(keys.privateKeyPEM);
-    setHasStoredKeys(true);
-    setKeyGenMode(false);
-    setPinError('');
-    setPin('');
-    setConfirmPin('');
-  };
-
-  const handleUnlockKeys = () => {
-    const encryptedPrivateKey = localStorage.getItem('encryptedPrivateKey');
-    if (!encryptedPrivateKey) {
-      setPinError('No stored keys found');
-      return;
-    }
-    
-    try {
-      const decryptedPrivateKey = decryptWithPin(encryptedPrivateKey, pin);
-      
-      // Verify the decrypted key is valid
-      try {
-        const sig = new KJUR.crypto.Signature({ alg: 'SHA256withRSA' });
-        sig.init(decryptedPrivateKey);
-        
-        // If we got here, the key is valid
-        setPrivateKey(decryptedPrivateKey);
-        setShowPinPrompt(false);
-        setPinError('');
-        setPin('');
-      } catch (e) {
-        setPinError('Invalid PIN');
-      }
-    } catch (error) {
-      setPinError('Failed to decrypt private key');
     }
   };
 
@@ -202,7 +189,6 @@ function App() {
     try {
       setError('');
       
-      // Create signature using private key
       const sig = new KJUR.crypto.Signature({ alg: 'SHA256withRSA' });
       
       try {
@@ -215,25 +201,17 @@ function App() {
       sig.updateString(message);
       const signature = sig.sign();
       
-      // Store message and signature in database
       await room.collection('signed_message').create({
         message: message,
         signature: signature,
-        publicKey: isCreator ? null : userPublicKey // Only store public key for non-creator users
+        publicKey: isCreator ? null : userPublicKey
       });
       
-      // Clear form
       setMessage('');
-      // Don't clear private key if using generated keys
-      if (!hasStoredKeys) {
-        setPrivateKey('');
-      }
-      // Don't clear user public key if using generated keys
-      if (!hasStoredKeys) {
-        setUserPublicKey('');
-        setSelectedPublicKeyFile(null);
-      }
+      setPrivateKey('');
+      setUserPublicKey('');
       setSelectedFile(null);
+      setSelectedPublicKeyFile(null);
       setActiveTab('posts');
       
     } catch (error) {
@@ -302,13 +280,10 @@ function App() {
     reader.readAsText(file);
   };
 
-  // Separate verified and unverified messages
   const verifiedMessages = messages.filter(msg => {
-    // For creator's messages, use the site's public key
     if (!msg.publicKey) {
       return verifySignature(msg.message, msg.signature, publicKeyPEM);
     }
-    // For community messages, use their own provided public key
     return verifySignature(msg.message, msg.signature, msg.publicKey);
   });
   
@@ -319,74 +294,8 @@ function App() {
     return !verifySignature(msg.message, msg.signature, msg.publicKey);
   });
 
-  // Separate owner messages and user verified messages
   const ownerVerifiedMessages = verifiedMessages.filter(msg => !msg.publicKey);
   const userVerifiedMessages = verifiedMessages.filter(msg => msg.publicKey);
-
-  // UI elements for key generation and PIN entry
-  const KeyGenerationUI = () => (
-    <div className="key-generation">
-      <h3>Create Your Keys</h3>
-      <p>Generate a public/private key pair protected by a PIN.</p>
-      
-      <div className="pin-input">
-        <label>
-          Create PIN (min 4 digits):
-          <input 
-            type="password" 
-            value={pin} 
-            onChange={(e) => setPin(e.target.value)} 
-            placeholder="Enter PIN" 
-          />
-        </label>
-      </div>
-      
-      <div className="pin-input">
-        <label>
-          Confirm PIN:
-          <input 
-            type="password" 
-            value={confirmPin} 
-            onChange={(e) => setConfirmPin(e.target.value)} 
-            placeholder="Confirm PIN" 
-          />
-        </label>
-      </div>
-      
-      {pinError && <div className="pin-error">{pinError}</div>}
-      
-      <div className="key-gen-buttons">
-        <button onClick={handleCreateKeys}>Generate Keys</button>
-        <button onClick={() => setKeyGenMode(false)}>Cancel</button>
-      </div>
-    </div>
-  );
-
-  const PinPromptUI = () => (
-    <div className="pin-prompt">
-      <h3>Enter Your PIN</h3>
-      <p>Enter your PIN to unlock your private key for signing messages.</p>
-      
-      <div className="pin-input">
-        <label>
-          PIN:
-          <input 
-            type="password" 
-            value={pin} 
-            onChange={(e) => setPin(e.target.value)} 
-            placeholder="Enter PIN" 
-          />
-        </label>
-      </div>
-      
-      {pinError && <div className="pin-error">{pinError}</div>}
-      
-      <div className="pin-buttons">
-        <button onClick={handleUnlockKeys}>Unlock</button>
-        <button onClick={() => setShowPinPrompt(false)}>Cancel</button>
-      </div>
-    </div>
-  );
 
   return (
     <div className="container">
@@ -442,13 +351,70 @@ function App() {
           >
             Sign New Post
           </button>
+          {hasStoredKeys && !showPinInput && privateKey === '' && (
+            <button onClick={() => setShowPinInput(true)}>
+              Unlock Your Keys
+            </button>
+          )}
+          {hasStoredKeys && privateKey !== '' && (
+            <button onClick={logoutKeys}>
+              Lock Keys
+            </button>
+          )}
         </div>
       )}
       
-      {/* Show PIN prompt if needed */}
-      {!isCreator && showPinPrompt && (
-        <div className="overlay">
-          <PinPromptUI />
+      {!isCreator && showPinInput && (
+        <div className="form-container">
+          <h2>{hasStoredKeys ? 'Enter your PIN' : 'Create a PIN'}</h2>
+          
+          <div>
+            <label htmlFor="pin">PIN:</label>
+            <input
+              type="password"
+              id="pin"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="Enter your PIN"
+              className="pin-input"
+            />
+          </div>
+          
+          {!hasStoredKeys && (
+            <div>
+              <label htmlFor="confirmPin">Confirm PIN:</label>
+              <input
+                type="password"
+                id="confirmPin"
+                value={confirmPin}
+                onChange={(e) => setConfirmPin(e.target.value)}
+                placeholder="Confirm your PIN"
+                className="pin-input"
+              />
+            </div>
+          )}
+          
+          {pinError && <div className="pin-error">{pinError}</div>}
+          
+          {hasStoredKeys ? (
+            <div>
+              <button onClick={unlockPrivateKey} disabled={keyGenerating}>
+                Unlock
+              </button>
+              <button onClick={() => setShowPinInput(false)}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <div>
+              <button onClick={generateKeyPair} disabled={keyGenerating}>
+                {keyGenerating ? 'Generating...' : 'Generate New Keys'}
+              </button>
+              <button onClick={() => setShowPinInput(false)}>
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
       )}
       
@@ -577,27 +543,26 @@ function App() {
         <div className="form-container">
           <h2>Sign a New Community Post</h2>
           
-          {keyGenMode ? (
-            <KeyGenerationUI />
-          ) : showPinPrompt ? (
-            <p>Please enter your PIN in the prompt above.</p>
-          ) : (
+          {!hasStoredKeys && !showPinInput && (
+            <div className="key-generation-prompt">
+              <p>You need a cryptographic key pair to sign posts.</p>
+              <button onClick={() => setShowPinInput(true)}>
+                Generate Keys
+              </button>
+            </div>
+          )}
+          
+          {hasStoredKeys && privateKey === '' && !showPinInput && (
+            <div className="key-generation-prompt">
+              <p>You need to unlock your private key with your PIN.</p>
+              <button onClick={() => setShowPinInput(true)}>
+                Unlock Keys
+              </button>
+            </div>
+          )}
+          
+          {(privateKey !== '' || (!hasStoredKeys && selectedFile)) && (
             <>
-              {!hasStoredKeys ? (
-                <div className="key-options">
-                  <p>You need a public/private key pair to sign posts:</p>
-                  <button onClick={() => setKeyGenMode(true)} className="generate-keys-btn">
-                    Generate Key Pair
-                  </button>
-                  <p>- OR -</p>
-                  <p>Use your existing key files:</p>
-                </div>
-              ) : (
-                <div className="using-stored-keys">
-                  <p>Using your stored keys. Your private key is PIN-protected.</p>
-                </div>
-              )}
-              
               {!hasStoredKeys && (
                 <>
                   <div>

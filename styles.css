@@ -123,6 +123,35 @@ button:hover {
     background-color: #2980b9;
 }
 
+.pin-input {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 15px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 16px;
+}
+
+.pin-error {
+    color: red;
+    margin-bottom: 15px;
+    font-size: 14px;
+}
+
+.key-generation-prompt {
+    text-align: center;
+    background-color: #f9f9f9;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 1px dashed #ddd;
+}
+
+.key-generation-prompt p {
+    margin-bottom: 15px;
+    font-size: 16px;
+}
+
 .message-list {
     margin-top: 30px;
 }
@@ -193,82 +222,4 @@ button:hover {
     display: inline-block;
     color: #e74c3c;
     font-weight: bold;
-}
-
-.pin-input {
-    margin-bottom: 15px;
-}
-
-.pin-input input {
-    display: block;
-    width: 100%;
-    padding: 10px;
-    margin-top: 5px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 16px;
-}
-
-.pin-error {
-    color: red;
-    margin-bottom: 10px;
-    font-size: 14px;
-}
-
-.key-gen-buttons, .pin-buttons {
-    display: flex;
-    gap: 10px;
-    margin-top: 15px;
-}
-
-.overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.7);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-}
-
-.pin-prompt, .key-generation {
-    background-color: white;
-    padding: 20px;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    width: 90%;
-    max-width: 400px;
-}
-
-.pin-prompt h3, .key-generation h3 {
-    margin-top: 0;
-    color: #2c3e50;
-}
-
-.generate-keys-btn {
-    margin: 15px 0;
-    background-color: #27ae60;
-}
-
-.generate-keys-btn:hover {
-    background-color: #219653;
-}
-
-.key-options {
-    margin-bottom: 20px;
-    padding: 15px;
-    background-color: #f0f8ff;
-    border-radius: 6px;
-    border-left: 4px solid #3498db;
-}
-
-.using-stored-keys {
-    margin-bottom: 20px;
-    padding: 15px;
-    background-color: #e8f5e9;
-    border-radius: 6px;
-    border-left: 4px solid #27ae60;
 }
