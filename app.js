@@ -1,5 +1,8 @@
-const { useState, useEffect } = React;
+const { useState, useEffect, useRef } = React;
 const { createRoot } = ReactDOM;
+
+// Import livestream components
+import { LivestreamBroadcast, LivestreamViewer } from './messageComponents.js';
 
 // Initialize WebsimSocket for database operations
 const room = new WebsimSocket();
@@ -62,6 +65,10 @@ const PinInput = (props) => (
 const PostsTab = (props) => (
   <div className="message-list">
     <h2>Verified Posts</h2>
+    
+    {/* Add livestream viewer component */}
+    {props.publicKeyPEM && <LivestreamViewer publicKeyPEM={props.publicKeyPEM} />}
+    
     {props.ownerVerifiedMessages.length === 0 ? (
       <p>No verified posts yet.</p>
     ) : (
@@ -595,6 +602,16 @@ function App() {
         <h1>{creatorUsername}'s Profile</h1>
       </header>
       
+      {/* Add livestream broadcast component for creator */}
+      {isCreator && (
+        <LivestreamBroadcast 
+          isCreator={isCreator} 
+          publicKeyPEM={publicKeyPEM} 
+          privateKey={privateKey}
+          username={creatorUsername}
+        />
+      )}
+      
       <div className="admin-tabs">
         <button 
           className={activeTab === 'posts' ? 'active' : ''} 
@@ -642,7 +659,10 @@ function App() {
       )}
       
       {activeTab === 'posts' && (
-        <PostsTab ownerVerifiedMessages={ownerVerifiedMessages} />
+        <PostsTab 
+          ownerVerifiedMessages={ownerVerifiedMessages}
+          publicKeyPEM={publicKeyPEM}
+        />
       )}
       
       {activeTab === 'community' && (
