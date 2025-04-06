@@ -146,6 +146,11 @@ button:hover {
     box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
 }
 
+.user-verified {
+    border: 2px solid #3498db;
+    box-shadow: 0 0 10px rgba(52, 152, 219, 0.5);
+}
+
 .unverified {
     border: 2px solid #e74c3c;
 }
@@ -189,4 +194,3 @@ button:hover {
     color: #e74c3c;
     font-weight: bold;
 }
-

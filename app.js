@@ -285,7 +285,7 @@ function App() {
             <p>No verified posts yet.</p>
           ) : (
             [...verifiedMessages].reverse().map(msg => (
-              <div key={msg.id} className="message-card verified">
+              <div key={msg.id} className={`message-card ${!msg.publicKey ? "verified" : ""}`}>
                 <div className="message-header">
                   <img 
                     src={`https://images.websim.ai/avatar/${msg.username}`} 
@@ -296,7 +296,9 @@ function App() {
                   <span className="timestamp">
                     {new Date(msg.created_at).toLocaleString()}
                   </span>
-                  <span className="verified-badge">✓ Verified</span>
+                  <span className="verified-badge">
+                    {!msg.publicKey ? "✓ Owner Verified" : "✓ User Verified"}
+                  </span>
                 </div>
                 <div className="message-content">
                   {msg.message}
