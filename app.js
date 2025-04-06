@@ -285,11 +285,11 @@ function App() {
       {activeTab === 'posts' && (
         <div className="message-list">
           <h2>Verified Posts</h2>
-          {verifiedMessages.length === 0 ? (
+          {ownerVerifiedMessages.length === 0 ? (
             <p>No verified posts yet.</p>
           ) : (
-            [...verifiedMessages].reverse().map(msg => (
-              <div key={msg.id} className={`message-card ${!msg.publicKey ? "verified" : ""}`}>
+            [...ownerVerifiedMessages].reverse().map(msg => (
+              <div key={msg.id} className={`message-card verified`}>
                 <div className="message-header">
                   <img 
                     src={`https://images.websim.ai/avatar/${msg.username}`} 
@@ -301,7 +301,7 @@ function App() {
                     {new Date(msg.created_at).toLocaleString()}
                   </span>
                   <span className="verified-badge">
-                    {!msg.publicKey ? "✓ Owner Verified" : "✓ User Verified"}
+                    ✓ Owner Verified
                   </span>
                 </div>
                 <div className="message-content">
